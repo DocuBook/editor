@@ -147,7 +147,7 @@ version = "0.9.2"
 dependencies = [
  "ammonia",
  "bytes",
- "dom_query 0.29.0",
+ "dom_query 0.30.0",
  "dom_smoothie",
  "eventsource-stream",
  "futures-util",
@@ -191,6 +191,22 @@ dependencies = [
  "html5ever",
  "memchr",
  "nom 8.0.0",
+ "precomputed-hash",
+ "selectors",
+ "tendril",
+]
+
+[[package]]
+name = "dom_query"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b35b4f772a1a8b88e5545a67c2d3a62a93d4edccc5a68f2145fe52e39c96d275"
+dependencies = [
+ "bit-set",
+ "cssparser",
+ "foldhash",
+ "html5ever",
+ "memchr",
  "precomputed-hash",
  "selectors",
  "tendril",
