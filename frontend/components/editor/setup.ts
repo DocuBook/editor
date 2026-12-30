@@ -375,8 +375,10 @@ export const codeBlockShortcuts = createExtension({
         const language = match[1].trim()
         if (language.toLowerCase() === 'mermaid') {
           const blockId = editor?.getTextCursorPosition?.().block?.id
-          if (blockId && typeof requestAnimationFrame === 'function') {
-            requestAnimationFrame(() => {
+          if (blockId) {
+            queueMicrotask(() => {
+              if (editor._tiptapEditor?.isDestroyed) return
+              if (editor.getBlock?.(blockId)?.type !== 'diagram') return
               editor.getExtension?.(SourceBlockWithPreviewExtension)
                 ?.store.setState((state: any) => ({ ...state, popupOpen: blockId }))
               editor.setTextCursorPosition?.(blockId, 'end')

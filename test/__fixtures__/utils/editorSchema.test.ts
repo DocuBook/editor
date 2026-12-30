@@ -121,6 +121,58 @@ describe('editor schema — mermaid diagram input rule and parsing', () => {
     })
   })
 
+  it('opens the diagram source popup in a microtask only while the editor is live and the block converted to diagram', async () => {
+    const extension: any = (codeBlockShortcuts as any)({ editor: {} })
+    const rule = extension.inputRules[0]
+
+    const makeMockEditor = ({ destroyed = false, blockType = 'diagram' }: { destroyed?: boolean; blockType?: string | null } = {}) => {
+      let storeState: Record<string, unknown> = { popupOpen: undefined }
+      const calls: string[] = []
+      const mockEditor = {
+        _tiptapEditor: { isDestroyed: destroyed },
+        getTextCursorPosition: () => ({ block: { id: 'b1' } }),
+        getBlock: (id: string) => (id === 'b1' && blockType ? { id, type: blockType } : undefined),
+        getExtension: () => ({
+          store: {
+            setState: (updater: (s: Record<string, unknown>) => Record<string, unknown>) => {
+              storeState = updater(storeState)
+              calls.push('setState')
+            },
+          },
+        }),
+        setTextCursorPosition: (id: string, pos: string) => { calls.push(`cursor:${id}:${pos}`) },
+        focus: () => { calls.push('focus') },
+        readPopupOpen: () => storeState.popupOpen,
+        calls,
+      }
+      return mockEditor
+    }
+
+    const live = makeMockEditor({ destroyed: false, blockType: 'diagram' })
+    rule.replace({ editor: live, match: ['```mermaid ', 'mermaid'] })
+    await Promise.resolve()
+    expect(live.readPopupOpen()).toBe('b1')
+    expect(live.calls).toEqual(['setState', 'cursor:b1:end', 'focus'])
+
+    const unconverted = makeMockEditor({ destroyed: false, blockType: 'paragraph' })
+    rule.replace({ editor: unconverted, match: ['```mermaid ', 'mermaid'] })
+    await Promise.resolve()
+    expect(unconverted.readPopupOpen()).toBeUndefined()
+    expect(unconverted.calls).toEqual([])
+
+    const removed = makeMockEditor({ destroyed: false, blockType: null })
+    rule.replace({ editor: removed, match: ['```mermaid ', 'mermaid'] })
+    await Promise.resolve()
+    expect(removed.readPopupOpen()).toBeUndefined()
+    expect(removed.calls).toEqual([])
+
+    const destroyed = makeMockEditor({ destroyed: true, blockType: 'diagram' })
+    rule.replace({ editor: destroyed, match: ['```mermaid ', 'mermaid'] })
+    await Promise.resolve()
+    expect(destroyed.readPopupOpen()).toBeUndefined()
+    expect(destroyed.calls).toEqual([])
+  })
+
   it('parses bare mermaid fences case-insensitively while preserving titled code blocks', () => {
     const parse = (getSchema() as any).blockSpecs.diagram.implementation.parse
     const makePre = (attr: string | null, cls = '') => ({
