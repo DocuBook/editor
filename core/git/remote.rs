@@ -18,9 +18,7 @@ impl Git {
         let names = repo.remotes().map_err(git_error)?;
         let mut remotes = Vec::new();
         for name in names.iter() {
-            let Some(name) = name.map_err(git_error)? else {
-                continue;
-            };
+            let name = name.map_err(git_error)?;
             let remote = repo.find_remote(name).map_err(git_error)?;
             remotes.push((
                 name.to_string(),

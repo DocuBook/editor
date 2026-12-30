@@ -78,7 +78,7 @@ fn is_uuid(value: &str) -> bool {
 
 fn new_request_id() -> String {
     let mut bytes = [0_u8; 16];
-    if getrandom::getrandom(&mut bytes).is_err() {
+    if getrandom::fill(&mut bytes).is_err() {
         return format!("fallback-{}", std::process::id());
     }
     bytes[6] = (bytes[6] & 0x0f) | 0x40;

@@ -9,9 +9,7 @@
 //! - Login rate limit: 6 failed attempts / 60 s per client IP, blocked on the
 //!   7th (count > MAX_ATTEMPTS) — in-memory.
 
-use argon2::password_hash::{
-    rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString,
-};
+use argon2::password_hash::{phc::PasswordHash, PasswordHasher, PasswordVerifier};
 use sha2::{Digest, Sha256};
 
 use argon2::Argon2;
@@ -182,9 +180,8 @@ pub(crate) fn parse_trusted_proxies(value: Option<&str>) -> Vec<TrustedProxy> {
 use std::os::unix::fs::PermissionsExt;
 
 pub fn hash_password(pw: &str) -> Result<String, String> {
-    let salt = SaltString::generate(&mut OsRng);
     Argon2::default()
-        .hash_password(pw.as_bytes(), &salt)
+        .hash_password(pw.as_bytes())
         .map(|h| h.to_string())
         .map_err(|e| e.to_string())
 }
@@ -285,7 +282,7 @@ impl Sessions {
 
     pub fn create(&self, ttl: Duration) -> Result<String, String> {
         let mut bytes: [u8; 32] = Default::default();
-        getrandom::getrandom(&mut bytes).map_err(|e| format!("session entropy failed: {e}"))?;
+        getrandom::fill(&mut bytes).map_err(|e| format!("session entropy failed: {e}"))?;
         let token = bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
         let mut map = self.map.lock().unwrap_or_else(|e| e.into_inner());
         map.insert(Self::hash(&token), SystemTime::now() + ttl);

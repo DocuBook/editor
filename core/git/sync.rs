@@ -288,7 +288,7 @@ mod tests {
         let main = repo.find_branch("main", git2::BranchType::Local).unwrap();
         assert_eq!(
             main.upstream().unwrap().name().unwrap(),
-            Some("origin/main")
+            "origin/main"
         );
         cleanup(&[&dir, &remote_dir, &clone_dir]);
     }
