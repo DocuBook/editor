@@ -30,11 +30,11 @@
       "trustedTypes",
       // BlockNote drag handle: `window.TouchEvent ? … instanceof TouchEvent : "touches" in e`
       "TouchEvent",
-      // cytoscape (mermaid): `typeof OffscreenCanvas !== "undefined" ? … : createElement("canvas")`
+      // originally cytoscape (mermaid): `typeof OffscreenCanvas !== "undefined" ? … : createElement("canvas")`
       "OffscreenCanvas",
       // frontend/utils/mermaidRenderCache.ts whenIdle: setTimeout fallback
       "requestIdleCallback",
-      // mermaid KaTeX check: `window.MathMLElement !== undefined`
+      // originally mermaid KaTeX check: `window.MathMLElement !== undefined`
       "MathMLElement"
     ]
   },
