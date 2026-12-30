@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.10.0](https://github.com/DocuBook/editor/compare/v0.9.2...v0.10.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **editor:** Diagrams now render via Pele (@blocknote/diagram-block 0.59.0) instead of Mermaid; checklist child indentation is now 2 spaces (CommonMark) with native BlockNote 0.59 Markdown escaping; Cargo dependencies moved to git2 0.22, getrandom 0.4, argon2 0.6, aes-gcm 0.11, and tower-http 0.7.
+
+### Features
+
+* **editor:** migrate diagrams from Mermaid to Pele ([@blocknote](https://github.com/blocknote) 0.59.0) ([#568](https://github.com/DocuBook/editor/issues/568)) ([cf483b0](https://github.com/DocuBook/editor/commit/cf483b0684ce87dbe4a976dec7add721cd13998b))
+
+
+### Bug Fixes
+
+* **deps:** apply [#558](https://github.com/DocuBook/editor/issues/558) and [#559](https://github.com/DocuBook/editor/issues/559) cargo upgrades and adapt APIs ([#565](https://github.com/DocuBook/editor/issues/565)) ([cbb1949](https://github.com/DocuBook/editor/commit/cbb19499ec94679976b7cdbb5ae323dcd87c0dbd))
+* **deps:** sync Tauri npm packages and apply compatible [#561](https://github.com/DocuBook/editor/issues/561) updates ([#564](https://github.com/DocuBook/editor/issues/564)) ([7e15a62](https://github.com/DocuBook/editor/commit/7e15a62d94c1d7b6535fef03ca1622dacb71df8f))
+* **editor:** register MathRenderExtension for BlockNote 0.59 math specs ([#570](https://github.com/DocuBook/editor/issues/570)) ([fe78c07](https://github.com/DocuBook/editor/commit/fe78c075dd3dd353b25565e4fe3b92720ac496c2))
+
+
+### CI
+
+* move lint job from macos-15 to ubuntu-22.04 ([#562](https://github.com/DocuBook/editor/issues/562)) ([66b0d39](https://github.com/DocuBook/editor/commit/66b0d396c24fb73c663ddf9e1d62ecfd47f28105))
+
 ## v0.9.2 — 2026-11-24
 
 
