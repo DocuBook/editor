@@ -23,18 +23,15 @@ Object.assign(window, {
 })
 Object.assign(Element.prototype, { scrollIntoView: () => {} })
 
-// setup.ts reaches the diagram preview module, and that one imports Mermaid
-// eagerly — none of it is exercised here, so both are stubbed out.
-vi.mock('mermaid', () => ({ default: { render: vi.fn(), initialize: vi.fn() } }))
+// setup.ts reaches the diagram preview module; stub it out since none of it is
+// exercised here.
 vi.mock('react-icons/si', () => ({ SiMermaid: () => null }))
 vi.mock('@blocknote/diagram-block', () => ({
   createDiagramBlockConfig: () => ({}),
   parseDiagramCodeContent: () => {},
   parseDiagramCodeElement: () => undefined,
   getDiagramDictionary: () => ({ block: {} }),
-  initializeMermaid: () => {},
-  trimDiagramSVG: (svg: string) => svg,
-  withSVGFontFamily: (svg: string) => svg,
+  renderDiagram: vi.fn(),
 }))
 
 const catalogue = vi.hoisted(() => ({ loadCalls: 0 }))

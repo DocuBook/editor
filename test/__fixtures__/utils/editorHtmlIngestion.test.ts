@@ -175,8 +175,9 @@ describe('markdown ingestion — only schema-recognized constructs are created',
 
   it('does not let an <img> hide inside canonical math markup', () => {
     const html = '<math display="block"><annotation encoding="application/x-tex">x</annotation><img src=x onerror="alert(1)"></math>'
-    const blocks = parse(html)
+    const blocks = editor.tryParseMarkdownToBlocks(mathDollarToMathML(html))
 
+    expect(blocks[0].type).toBe('mathBlock')
     expect(JSON.stringify(blocks)).not.toContain('onerror')
     expect(JSON.stringify(blocks)).not.toContain('image')
   })

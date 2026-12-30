@@ -6,16 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
-const mermaid = vi.hoisted(() => ({
+const diagram = vi.hoisted(() => ({
   render: vi.fn(),
-  trim: vi.fn((svg: string) => svg),
-  initializeCalls: 0,
-}))
-
-vi.mock('mermaid', () => ({
-  default: {
-    render: mermaid.render,
-  },
+  nextId: 0,
 }))
 
 vi.mock('@blocknote/core', () => ({
@@ -63,12 +56,7 @@ vi.mock('@blocknote/diagram-block', () => ({
       preview_label: 'Mermaid diagram',
     },
   }),
-  initializeMermaid: () => {
-    mermaid.initializeCalls += 1
-  },
-  // Identity transforms keep the assertions about WHICH step ran readable.
-  trimDiagramSVG: mermaid.trim,
-  withSVGFontFamily: (svg: string) => svg,
+  renderDiagram: diagram.render,
 }))
 
 import { CachedDiagramPreviewWithPopup } from '../../../frontend/components/editor/CachedDiagramPreview'
@@ -84,13 +72,8 @@ let container: HTMLDivElement
 let root: Root
 const domElement = document.createElement('div')
 
-/** The style key the preview bakes into a cached entry: the document's own
- *  computed font and palette, so a seeded entry is a hit rather than a
- *  stale-style miss. */
 const documentStyle = () => readDiagramStyle(domElement).key
 
-/** Awaited, so the effect's own async render (`mermaid.render` -> trim -> font
- *  rewrite -> `setState`) has settled before the assertions run. */
 const renderDiagramNow = (content: string) => {
   act(() => {
     root.render(
@@ -101,7 +84,7 @@ const renderDiagramNow = (content: string) => {
   })
 }
 
-const renderDiagram = async (content: string) => {
+const renderDiagramView = async (content: string) => {
   await act(async () => {
     renderDiagramNow(content)
   })
@@ -109,9 +92,12 @@ const renderDiagram = async (content: string) => {
 
 beforeEach(() => {
   clearDiagramSVG()
-  mermaid.render.mockReset()
-  mermaid.trim.mockClear()
-  mermaid.render.mockImplementation(async (id: string) => ({ svg: `<svg id="${id}"></svg>` }))
+  diagram.nextId = 0
+  diagram.render.mockReset()
+  diagram.render.mockImplementation(async () => {
+    const id = `bn-diagram-${diagram.nextId++}`
+    return { svg: `<svg id="${id}"></svg>`, width: 100, height: 80 }
+  })
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -124,27 +110,24 @@ afterEach(() => {
 })
 
 describe('CachedDiagramPreviewWithPopup', () => {
-  /** The flash fix: a remount (tab switch) must paint the finished diagram from
-   *  cache without re-entering Mermaid, `trimDiagramSVG` (forced getBBox reflow)
-   *  or the font rewrite. */
   it('paints a cached diagram without re-rendering it', async () => {
     cacheDiagramSVG('graph TD; A-->B', '<svg id="cached"></svg>', documentStyle())
 
-    await renderDiagram('graph TD; A-->B')
+    await renderDiagramView('graph TD; A-->B')
 
-    expect(mermaid.render).not.toHaveBeenCalled()
+    expect(diagram.render).not.toHaveBeenCalled()
     expect(container.innerHTML).toContain('id="cached"')
   })
 
-  it('rewrites cached Mermaid IDs for each preview instance', async () => {
+  it('rewrites cached bn-diagram IDs for each preview instance', async () => {
     cacheDiagramSVG(
       'same diagram',
-      '<svg id="source-id"><path marker-end="url(#source-id-arrow)"/></svg>',
+      '<svg id="bn-diagram-0"><path marker-end="url(#bn-diagram-0-arrow)"/></svg>',
       documentStyle(),
-      'source-id',
+      'bn-diagram-0',
     )
 
-    await renderDiagram('same diagram')
+    await renderDiagramView('same diagram')
 
     const secondContainer = document.createElement('div')
     document.body.appendChild(secondContainer)
@@ -162,43 +145,41 @@ describe('CachedDiagramPreviewWithPopup', () => {
     expect(firstSvg?.id).not.toBe(secondSvg?.id)
     expect(firstSvg?.querySelector('path')?.getAttribute('marker-end')).toContain(firstSvg?.id)
     expect(secondSvg?.querySelector('path')?.getAttribute('marker-end')).toContain(secondSvg?.id)
-    expect(mermaid.render).not.toHaveBeenCalled()
+    expect(diagram.render).not.toHaveBeenCalled()
     act(() => secondRoot.unmount())
     secondContainer.remove()
   })
 
-  it('does not trim a render that became stale before it completed', async () => {
+  it('ignores a render that became stale before it completed', async () => {
     let resolveOld!: (value: { svg: string }) => void
-    mermaid.render.mockReturnValueOnce(new Promise((resolve) => { resolveOld = resolve }))
+    diagram.render.mockReturnValueOnce(new Promise((resolve) => { resolveOld = resolve }))
 
     renderDiagramNow('old source')
-    await renderDiagram('new source')
-    expect(mermaid.trim).toHaveBeenCalledOnce()
+    await renderDiagramView('new source')
 
     await act(async () => {
       resolveOld({ svg: '<svg id="old"></svg>' })
       await Promise.resolve()
     })
 
-    expect(mermaid.trim).toHaveBeenCalledOnce()
+    expect(peekDiagramSVG('old source')).toBeNull()
     expect(container.innerHTML).not.toContain('id="old"')
   })
 
   it('renders on a miss, then caches the finished SVG for the next mount', async () => {
-    await renderDiagram('graph TD; A-->B')
+    await renderDiagramView('graph TD; A-->B')
 
-    expect(mermaid.render).toHaveBeenCalledOnce()
-    expect(mermaid.render.mock.calls[0][1]).toBe('graph TD; A-->B')
-    const renderId = mermaid.render.mock.calls[0][0]
-    expect(container.innerHTML).toContain('id="mermaid-preview-')
-    expect(container.innerHTML).not.toContain(`id="${renderId}"`)
-    expect(peekDiagramSVG('graph TD; A-->B')?.renderId).toBe(renderId)
-    expect(peekDiagramSVG('graph TD; A-->B')?.svg).toContain(`id="${renderId}"`)
+    expect(diagram.render).toHaveBeenCalledOnce()
+    expect(diagram.render.mock.calls[0][0]).toBe('graph TD; A-->B')
+    expect(container.innerHTML).toContain('id="diagram-preview-')
+    expect(container.innerHTML).not.toContain('id="bn-diagram-0"')
+    expect(peekDiagramSVG('graph TD; A-->B')?.renderId).toBe('bn-diagram-0')
+    expect(peekDiagramSVG('graph TD; A-->B')?.svg).toContain('id="bn-diagram-0"')
   })
 
   it('holds a skeleton while the first render is pending, then swaps in the diagram', async () => {
     let resolveRender!: (value: { svg: string }) => void
-    mermaid.render.mockReturnValueOnce(new Promise((resolve) => { resolveRender = resolve }))
+    diagram.render.mockReturnValueOnce(new Promise((resolve) => { resolveRender = resolve }))
 
     renderDiagramNow('graph TD; A-->B')
     const skeleton = container.querySelector('[data-testid="skeleton"]')
@@ -223,10 +204,10 @@ describe('CachedDiagramPreviewWithPopup', () => {
     expect(container.innerHTML).toContain('id="cached"')
   })
 
-  it('replaces the skeleton with the error state when the first render fails', async () => {
-    mermaid.render.mockRejectedValue(new Error('invalid'))
+  it('replaces the skeleton with the error state when the first render returns an error', async () => {
+    diagram.render.mockResolvedValue({ error: 'invalid' })
 
-    await renderDiagram('broken')
+    await renderDiagramView('broken')
 
     expect(container.querySelector('[data-testid="skeleton"]')).toBeNull()
     expect(container.innerHTML).toContain('data-has-preview=""')
@@ -235,15 +216,25 @@ describe('CachedDiagramPreviewWithPopup', () => {
 
   it('does not cache a diagram that failed to render, and keeps the last good one up', async () => {
     cacheDiagramSVG('good', '<svg id="good"></svg>', documentStyle())
-    await renderDiagram('good')
+    await renderDiagramView('good')
 
-    mermaid.render.mockRejectedValue(new Error('invalid'))
-    await renderDiagram('broken')
+    diagram.render.mockResolvedValue({ error: 'invalid' })
+    await renderDiagramView('broken')
 
     expect(peekDiagramSVG('broken')).toBeNull()
-    // The error placeholder replaces the preview while the popup is closed...
     expect(container.innerHTML).toContain('Invalid diagram')
-    // ...but the last good SVG is still held, so opening the popup shows it.
+    expect(container.innerHTML).toContain('data-has-preview="true"')
+  })
+
+  it('handles unexpected renderer rejections without losing the last good diagram', async () => {
+    cacheDiagramSVG('good', '<svg id="good"></svg>', documentStyle())
+    await renderDiagramView('good')
+
+    diagram.render.mockRejectedValue(new Error('boom'))
+    await renderDiagramView('broken')
+
+    expect(peekDiagramSVG('broken')).toBeNull()
+    expect(container.innerHTML).toContain('data-error="boom"')
     expect(container.innerHTML).toContain('data-has-preview="true"')
   })
 
@@ -251,36 +242,32 @@ describe('CachedDiagramPreviewWithPopup', () => {
     cacheDiagramSVG('a', '<svg id="a"></svg>', documentStyle())
     cacheDiagramSVG('b', '<svg id="b"></svg>', documentStyle())
 
-    await renderDiagram('a')
+    await renderDiagramView('a')
     expect(container.innerHTML).toContain('id="a"')
 
-    await renderDiagram('b')
+    await renderDiagramView('b')
     expect(container.innerHTML).toContain('id="b"')
     expect(container.innerHTML).not.toContain('id="a"')
 
-    // Both sources came from cache: Mermaid was never asked to render.
-    expect(mermaid.render).not.toHaveBeenCalled()
+    expect(diagram.render).not.toHaveBeenCalled()
   })
 
-  /** Mermaid bakes the palette into the SVG, so a theme switch must render the
-   *  diagram again rather than keep serving the entry cached under the old one —
-   *  while the old diagram stays up until the new one is ready. */
-  it('renders again under the new palette when the theme changes', async () => {
-    const root = document.documentElement
-    root.style.setProperty('--color-background', '#000000')
+  it('renders again under the new style key when the theme changes', async () => {
+    const rootEl = document.documentElement
+    rootEl.style.setProperty('--color-background', '#000000')
     cacheDiagramSVG('graph TD; A-->B', '<svg id="old-theme"></svg>', documentStyle())
-    await renderDiagram('graph TD; A-->B')
-    expect(mermaid.render).not.toHaveBeenCalled()
+    await renderDiagramView('graph TD; A-->B')
+    expect(diagram.render).not.toHaveBeenCalled()
 
     let resolveRender!: (value: { svg: string }) => void
-    mermaid.render.mockReturnValueOnce(new Promise((resolve) => { resolveRender = resolve }))
+    diagram.render.mockReturnValueOnce(new Promise((resolve) => { resolveRender = resolve }))
     const next = useTheme.getState().name === 'dark' ? 'light' : 'dark'
     act(() => {
-      root.style.setProperty('--color-background', '#ffffff')
+      rootEl.style.setProperty('--color-background', '#ffffff')
       useTheme.getState().setTheme(next)
     })
 
-    expect(mermaid.render).toHaveBeenCalledOnce()
+    expect(diagram.render).toHaveBeenCalledOnce()
     expect(container.innerHTML).toContain('id="old-theme"')
 
     await act(async () => {
@@ -291,19 +278,16 @@ describe('CachedDiagramPreviewWithPopup', () => {
     expect(peekDiagramSVG('graph TD; A-->B')?.styleKey).toBe(documentStyle())
   })
 
-  /** Settings replaces the editor, so a theme switch usually lands while the
-   *  block is unmounted: the next mount must hold a skeleton and render again,
-   *  not paint the entry cached under the previous palette. */
   it('does not paint a diagram cached under another theme on mount', async () => {
     document.documentElement.style.setProperty('--color-background', '#000000')
     cacheDiagramSVG('graph TD; A-->B', '<svg id="old-theme"></svg>', documentStyle())
     document.documentElement.style.setProperty('--color-background', '#ffffff')
-    mermaid.render.mockReturnValueOnce(new Promise(() => {}))
+    diagram.render.mockReturnValueOnce(new Promise(() => {}))
 
     renderDiagramNow('graph TD; A-->B')
 
     expect(container.innerHTML).not.toContain('id="old-theme"')
     expect(container.querySelector('[data-testid="skeleton"]')).not.toBeNull()
-    expect(mermaid.render).toHaveBeenCalledOnce()
+    expect(diagram.render).toHaveBeenCalledOnce()
   })
 })

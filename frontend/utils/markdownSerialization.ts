@@ -39,7 +39,7 @@ function escapeSummaryDollars(html: string): string {
 function serializeBlocks<Block>(editor: MarkdownEditor<Block>, blocks: AnyBlock[], underListItem: boolean): string {
   const parts: string[] = []
   let run: AnyBlock[] = []
-  const write = (group: AnyBlock[]) => editor.blocksToMarkdownLossy(escapeBlocksForMarkdown(group as Block[])).split(HARD_BREAK).join('<br>').replace(/^\n+|\s+$/g, '')
+  const write = (group: AnyBlock[]) => editor.blocksToMarkdownLossy(escapeBlocksForMarkdown(group as Block[], { inlineSyntax: false })).split(HARD_BREAK).join('<br>').replace(/^\n+|\s+$/g, '')
   const flush = () => {
     if (run.length) parts.push(write(run))
     run = []
@@ -81,10 +81,9 @@ function serializeBlocks<Block>(editor: MarkdownEditor<Block>, blocks: AnyBlock[
     }
     flush()
     const item = write([{ ...block, children: [] }])
-    /* Children sit at the item's content column. A checklist's is past the
-       checkbox (`- [x] `): BlockNote's parser reads no shallower child there,
-       although CommonMark renderers take 6 spaces as an indented code block. */
-    const width = block.type === 'numberedListItem' ? `${number}. `.length : block.type === 'checkListItem' ? 6 : 2
+    /* Children sit at the item's content column. BlockNote 0.59+ follows
+       CommonMark and strips `marker + space` (2 columns for both `- ` and `- [x] `). */
+    const width = block.type === 'numberedListItem' ? `${number}. `.length : 2
     parts.push(`${item}\n\n${indent(serializeBlocks(editor, block.children!, true), width)}`)
   }
   flush()
@@ -92,20 +91,24 @@ function serializeBlocks<Block>(editor: MarkdownEditor<Block>, blocks: AnyBlock[
 }
 
 /** Empty markdown is valid output; only exceptions mean serialization failed.
- *  Text is escaped first (BlockNote writes it verbatim, see markdownEscape), so
- *  what the editor showed is what reloads; nesting BlockNote would flatten and
- *  toggles are laid out by `serializeBlocks`. BlockNote writes bullets as `* `
- *  and dividers as `***`; they are normalized to `- ` and `---` in prose only —
- *  inside a fence the same characters are code (a JSDoc ` * ` line). A divider
- *  on the first line stays `***`: a file starting with `---` has its text up to
- *  the next `---` read as frontmatter on load (`setContent`). */
+ *  BlockNote 0.59 escapes Markdown syntax natively; `escapeBlocksForMarkdown`
+ *  handles `$` math pairs, `HARD_BREAK`, and active-content URLs. BlockNote
+ *  writes bullets as `* ` and dividers as `***`; they are normalized to `- `
+ *  and `---` in prose only — inside a fence the same characters are code (a
+ *  JSDoc ` * ` line). Escaped wikilinks (`\[\[…\]\]`) are restored to `[[…]]`
+ *  so `mathDollarToMathML` never mistakes them for `\[…\]` display math. A
+ *  divider on the first line stays `***`: a file starting with `---` has its
+ *  text up to the next `---` read as frontmatter on load (`setContent`). */
 export function serializeMarkdown<Block>(editor: MarkdownEditor<Block>): string | null {
   try {
     const markdown = serializeBlocks(editor, editor.document as AnyBlock[], false)
       .trim()
       .replace(/^\n+/, '')
       .replace(/\n+$/, '')
-    return mapProse(markdown, prose => prose.replace(/^(\s*)\* /gm, '$1- ').replace(/^(\s*)\*\*\*$/gm, '$1---'))
+    return mapProse(markdown, prose => prose
+      .replace(/^(\s*)\* /gm, '$1- ')
+      .replace(/^(\s*)\*\*\*$/gm, '$1---')
+      .replace(/\\\[\\\[([^\]\n]+)\\\]\\\]/g, '[[$1]]'))
       .replace(/^---(?=\n|$)/, '***')
   } catch {
     return null

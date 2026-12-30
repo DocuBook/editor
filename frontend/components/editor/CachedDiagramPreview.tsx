@@ -5,12 +5,9 @@ import {
   SourceBlockWithPreview,
   type ReactCustomBlockRenderProps,
 } from '@blocknote/react'
-import mermaid from 'mermaid'
 import {
   getDiagramDictionary,
-  initializeMermaid,
-  trimDiagramSVG,
-  withSVGFontFamily,
+  renderDiagram,
   type DiagramBlockConfig,
 } from '@blocknote/diagram-block'
 import { Skeleton } from '@mantine/core'
@@ -23,9 +20,8 @@ import { useTheme } from '../../stores/theme'
  *  flowchart's height, so most diagrams grow from it rather than jump. */
 const DIAGRAM_SKELETON_HEIGHT = 160
 
-/** Each render needs its own element ID: Mermaid removes any existing document
- *  element with the given ID when rendering, which would yank a displayed diagram
- *  out from under the view. (Mirrors the upstream hook.) */
+/** Each preview needs its own element ID when remapping any `bn-diagram-*` IDs
+ *  Pele emits in SVG `<defs>` (so duplicate diagrams stay independent). */
 let diagramElementId = 0
 
 interface DiagramRenderState {
@@ -40,7 +36,7 @@ interface StoredDiagram extends DiagramRenderState {
 }
 
 /** The cached diagram for `source`, but only one rendered under the current
- *  style: an entry from before a theme switch carries the old palette. */
+ *  style: an entry from before a font/theme change carries the old key. */
 const svgForPreview = (source: string, previewId: string, styleKey: string): string => {
   const cached = peekDiagramSVG(source)
   if (cached?.styleKey !== styleKey) return ''
@@ -54,33 +50,17 @@ const seed = (source: string, previewId: string, styleKey: string): StoredDiagra
   svg: svgForPreview(source, previewId, styleKey),
 })
 
-/** Mermaid's preview pipeline, with the finished SVG cached by source.
- *
- *  Adapted from `useMermaidSVG` in `@blocknote/diagram-block` — same steps, same
- *  "keep the last good diagram up while editing" behaviour. It is reimplemented
- *  rather than reused because the cache must wrap the two steps that run AFTER
- *  `mermaid.render`, and the upstream hook exposes no seam for them: its state
- *  starts empty on every mount, so a remount both re-runs `trimDiagramSVG` (a
- *  synchronous `getBBox` reflow) and the font rewrite, AND shows a blank preview
- *  first — the flash a diagram-heavy document makes on every tab switch.
- *
- *  A tab switch remounts the block (see `editorFactory`: the BlockNote instance
- *  survives, the view does not), so the seeded initial state is what removes that
- *  work and that flash. Keep in sync with the upstream hook.
- *
- *  Unlike upstream, it also re-renders on a theme switch: Mermaid bakes the
- *  palette into the SVG (see `mermaidTheme`), so a cached entry is only served
- *  while its style key still matches. Settings replaces the editor, so a switch
- *  usually lands while the block is unmounted, and the next mount must not
- *  paint the old palette from the cache. */
+/** Diagram preview pipeline using `@blocknote/diagram-block`'s Pele renderer,
+ *  with finished SVGs cached by source so tab switches paint immediately
+ *  without a skeleton flash. Keeps the last good diagram up while editing. */
 function useCachedMermaidSVG(
   source: string,
   theme: string,
   fontFamilyElement?: Element,
 ): DiagramRenderState {
-  const [previewId] = useState(() => `mermaid-preview-${diagramElementId++}`)
-  // Re-read on every theme switch, not once per mount: the font and the palette
-  // are both themable via CSS, so a read kept across a switch would be stale.
+  const [previewId] = useState(() => `diagram-preview-${diagramElementId++}`)
+  // Re-read on every theme switch so font changes invalidate the cached entry
+  // (`pele` colors follow CSS custom properties automatically via `svg.pele`).
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `theme` is the trigger; the values come from CSS
   const style = useMemo(() => readDiagramStyle(fontFamilyElement), [theme, fontFamilyElement])
   const [stored, setStored] = useState<StoredDiagram>(() => seed(source, previewId, style.key))
@@ -90,10 +70,7 @@ function useCachedMermaidSVG(
     // an empty preview, so resetting state here would only cascade a render.
     if (!source.trim()) return
 
-    initializeMermaid()
-
-    // Already painted from the cache by the render below; re-rendering would
-    // redo `trimDiagramSVG` for an SVG that is byte-identical.
+    // Already painted from the cache by the render below.
     const cached = peekDiagramSVG(source)
     if (cached && cached.styleKey === style.key) return
 
@@ -102,22 +79,29 @@ function useCachedMermaidSVG(
     // write can only ever record the SVG it actually rendered.
     let stale = false
     void (async () => {
-      const renderId = `mermaid-render-${diagramElementId++}`
       try {
-        // No separate `mermaid.parse`: `render` parses internally, so an invalid
-        // source throws the same parser error here as it would there. Keep this ID
-        // distinct from the visible preview: Mermaid removes existing DOM IDs on
-        // render, and the visible SVG must survive while a new source is rendering.
-        const { svg: rendered } = await mermaid.render(renderId, source)
+        const result = await renderDiagram(source, {
+          fontFamily: style.fontFamily || undefined,
+        })
         if (stale) return
-        const trimmed = trimDiagramSVG(rendered)
-        const svg = style.fontFamily ? withSVGFontFamily(trimmed, style.fontFamily) : trimmed
-        cacheDiagramSVG(source, svg, style.key, renderId)
-        setStored({ source, svg: svg.replaceAll(renderId, previewId) })
+        if (result.error !== undefined) {
+          // The last good diagram stays up, like the upstream hook: only the error
+          // state changes.
+          setStored((prev) => ({
+            source,
+            svg: prev.svg,
+            error: result.error,
+          }))
+          return
+        }
+        const renderId = result.svg.match(/id="(bn-diagram-\d+)/)?.[1] ?? ''
+        cacheDiagramSVG(source, result.svg, style.key, renderId)
+        setStored({
+          source,
+          svg: renderId ? result.svg.replaceAll(renderId, previewId) : result.svg,
+        })
       } catch (err) {
         if (stale) return
-        // The last good diagram stays up, like the upstream hook: only the error
-        // state changes.
         setStored((prev) => ({
           source,
           svg: prev.svg,

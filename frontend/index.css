@@ -652,17 +652,18 @@ body .mobile-sidebar-drawer-body > aside {
 [data-theme="light"] .shiki {
     color: var(--shiki-light);
 }
-/* Mermaid hardcodes `mix-blend-mode: multiply` on sankey links (no theme
-   variable reaches it), which blends them into a dark page. `!important`
-   beats its rule, scoped to the diagram's #id. */
-[data-theme="dark"] svg[aria-roledescription="sankey"] .link {
-    mix-blend-mode: normal !important;
-}
-/* Mermaid strokes the timeline axis with the section LABEL color (the page
-   background, see mermaidTheme.ts) and the section lines with an inverse of its
-   own pre-override palette, so neither shows. Lines go neutral instead. */
-svg[aria-roledescription="timeline"] line {
-    stroke: var(--color-foreground-subtle) !important;
+/* Pele diagrams (`@blocknote/diagram-block` 0.59+) style directly from CSS
+   custom properties, so theme switches update diagrams with no re-render. */
+svg.pele {
+    --pele-bg: var(--color-background);
+    --pele-fg: var(--color-foreground);
+    --pele-muted: var(--color-foreground-subtle);
+    --pele-line: var(--color-foreground-subtle);
+    --pele-surface: var(--color-diagram-node);
+    --pele-surface-alt: var(--color-surface);
+    --pele-border: var(--color-diagram-node-border);
+    --pele-accent: var(--color-accent);
+    --pele-font-mono: var(--font-mono);
 }
 /* Code block header: the fence language plus the optional `title="…"` from the
    info string. Chrome, not content — it sits outside the editable code and only
