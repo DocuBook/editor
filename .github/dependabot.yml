@@ -5,21 +5,42 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      mantine:
+        patterns:
+          - "@mantine/*"
+      npm-deps:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "@mantine/*"
   - package-ecosystem: cargo
     directory: "/src-tauri"
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      cargo-src-tauri:
+        patterns:
+          - "*"
   - package-ecosystem: cargo
     directory: "/server"
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      cargo-server:
+        patterns:
+          - "*"
   - package-ecosystem: cargo
     directory: "/core"
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      cargo-core:
+        patterns:
+          - "*"
   - package-ecosystem: docker
     directory: "/"
     schedule:
@@ -28,3 +49,7 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
