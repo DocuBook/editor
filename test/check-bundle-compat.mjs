@@ -4,7 +4,7 @@
  *
  * The source lint (compat/compat in .oxlintrc.json) only sees our own code,
  * but most past WKWebView regressions shipped from elsewhere: structuredClone
- * inside mermaid, `:has()` / `overflow-clip` from Tailwind classes, a regex
+ * (historically inside mermaid), `:has()` / `overflow-clip` from Tailwind classes, a regex
  * lookbehind folded in by the bundler. Those exist only in dist/assets, so
  * this checks what actually ships:
  *

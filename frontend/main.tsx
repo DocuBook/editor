@@ -27,8 +27,8 @@ import './stores/theme' // applies <html data-theme> before first paint
 import './stores/typography' // applies font-size overrides before first paint
 import { installIteratorFilterPolyfill } from './utils/iteratorPolyfill'
 installIteratorFilterPolyfill()
-// WKWebView macOS 12 can't construct CSSStyleSheet (Safari 16.4+) — mermaid
-// needs it to render. See polyfill file.
+// WKWebView macOS 12 can't construct CSSStyleSheet (Safari 16.4+) — kept for
+// dependencies after the Mermaid-to-Pele migration. See polyfill file.
 import { installWebkitCssStyleSheet } from './utils/webkitCssStyleSheet'
 installWebkitCssStyleSheet()
 installGlobalErrorHandlers()

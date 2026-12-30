@@ -43,10 +43,10 @@ export default defineConfig({
     // Every chunk over this limit is already correctly split, so the warning no
     // longer points at anything actionable — it just fires on the four chunks
     // that ARE the app: the entry (713 kB / 224 kB gzip), the lazy
-    // WysiwygEditorHost (906 kB — the whole BlockNote/Tiptap/Mantine editor), and
-    // two lazy Shiki grammars (cpp 767 kB, emacs-lisp 771 kB, fetched only when a
-    // code block uses them). Mermaid's parser is one indivisible generated module
-    // (~669 kB / 151 kB gzip). Raise this only alongside a chunk that is NOT
+    // WysiwygEditorHost (the whole BlockNote/Tiptap/Mantine/Pele editor; Pele
+    // replaced Mermaid's indivisible ~669 kB parser module in @blocknote 0.59.0),
+    // and two lazy Shiki grammars (cpp 767 kB, emacs-lisp 771 kB, fetched only
+    // when a code block uses them). Raise this only alongside a chunk that is NOT
     // already behind a dynamic import — otherwise the warning stops being useful.
     chunkSizeWarningLimit: 1000,
     rolldownOptions: {
@@ -67,8 +67,9 @@ export default defineConfig({
     },
   },
   // Dev dep pre-bundle needs its own target: `build.target` only applies to
-  // the build, not to the dev optimizer. Without this, mermaid's `static {`
-  // blocks survive into the pre-bundle and WKWebView (Safari 15) chokes.
+  // the build, not to the dev optimizer. Without this, dependencies with
+  // `static {` blocks (historically mermaid) survive into the pre-bundle and
+  // WKWebView (Safari 15) chokes.
   optimizeDeps: {
     // marked must flow through the dev transform pipeline (its lookbehind
     // detection needs the runtime rewrite), so it is excluded from the
