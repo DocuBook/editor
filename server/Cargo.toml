@@ -26,13 +26,13 @@ pulldown-cmark = "0.13.5"
 ammonia = "4"
 trash = "5"
 tower = { version = "0.5", features = ["util"] }
-tower-http = { version = "0.6", features = ["fs", "request-id", "trace"] }
+tower-http = { version = "0.7", features = ["fs", "request-id", "trace"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-argon2 = "0.5"
-aes-gcm = "0.10"
+argon2 = "0.6"
+aes-gcm = "0.11"
 sha2 = "0.11"
-getrandom = "0.2"
+getrandom = "0.4"
 rand = "0.10"
 git2 = { version = "0.21", features = ["https", "ssh", "vendored-libgit2", "vendored-openssl"] }
 eventsource-stream = "0.2.3"
