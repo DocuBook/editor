@@ -9,6 +9,7 @@ import {
   MathBlockPreviewWithPopup,
   MathInlineInputRulesExtension,
   MathInlinePreviewWithPopup,
+  MathRenderExtension,
   createMathBlockConfig,
   InlineMathMLElement,
   mathInlineContentConfig,
@@ -108,7 +109,7 @@ const mathBlockSpec = createReactBlockSpec(createMathBlockConfig, {
   parseContent: parseBlockMathMLContent,
   render: StableMathBlockPreview,
   toExternalHTML: BlockMathMLElement,
-}, [MathBlockInputRulesExtension])
+}, [MathBlockInputRulesExtension, MathRenderExtension])
 
 const mathInlineSpec = createReactInlineContentSpec(mathInlineContentConfig, {
   meta: { code: true, highlight: () => 'latex', hasPreview: true },
@@ -116,7 +117,7 @@ const mathInlineSpec = createReactInlineContentSpec(mathInlineContentConfig, {
   parseContent: parseInlineMathMLContent,
   render: StableMathInlinePreview,
   toExternalHTML: InlineMathMLElement,
-}, [MathInlineInputRulesExtension])
+}, [MathInlineInputRulesExtension, MathRenderExtension])
 
 const diagramSpec = createReactBlockSpec(createDiagramBlockConfig, {
   meta: { code: true, defining: true, isolating: false, highlight: () => 'mermaid', hasPreview: true, hardBreakShortcut: 'enter' },
