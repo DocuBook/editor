@@ -126,9 +126,9 @@ const parseMermaidCodeElement = (el: HTMLElement) => {
   if (el.tagName !== 'PRE') return undefined
   const code = el.firstElementChild
   if (el.childElementCount !== 1 || code?.tagName !== 'CODE') return undefined
-  const language = code.getAttribute('data-language')
-    || code.className.split(' ').find((name) => name.startsWith('language-'))?.replace('language-', '')
-  return language?.trim().toLowerCase() === 'mermaid' ? {} : undefined
+  const language = code.getAttribute('data-language')?.trim()
+    || code.className.split(/\s+/).find((name) => name.startsWith('language-'))?.slice('language-'.length)
+  return language?.toLowerCase() === 'mermaid' ? {} : undefined
 }
 
 const diagramSpec = createReactBlockSpec(createDiagramBlockConfig, {

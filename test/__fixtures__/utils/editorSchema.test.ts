@@ -123,7 +123,7 @@ describe('editor schema — mermaid diagram input rule and parsing', () => {
 
   it('parses bare mermaid fences case-insensitively while preserving titled code blocks', () => {
     const parse = (getSchema() as any).blockSpecs.diagram.implementation.parse
-    const makePre = (attr: string, cls = '') => ({
+    const makePre = (attr: string | null, cls = '') => ({
       tagName: 'PRE',
       childElementCount: 1,
       firstElementChild: {
@@ -135,7 +135,8 @@ describe('editor schema — mermaid diagram input rule and parsing', () => {
 
     expect(parse(makePre('mermaid'))).toEqual({})
     expect(parse(makePre('Mermaid'))).toEqual({})
-    expect(parse(makePre('', 'language-MERMAID'))).toEqual({})
+    expect(parse(makePre(null, 'language-MERMAID'))).toEqual({})
+    expect(parse(makePre('   ', 'foo\tlanguage-Mermaid\nbar'))).toEqual({})
     expect(parse(makePre('mermaid title="My diagram"'))).toBeUndefined()
     expect(parse(makePre('ts'))).toBeUndefined()
   })
