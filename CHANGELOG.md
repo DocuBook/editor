@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.10.1](https://github.com/DocuBook/editor/compare/v0.10.0...v0.10.1) (2026-12-30)
+## v0.10.1 — 2026-12-30
 
 
 ### Bug Fixes
