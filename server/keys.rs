@@ -96,7 +96,7 @@ pub(crate) fn encrypt_map(map: &HashMap<String, String>, pass: &str) -> Result<S
     let nonce: [u8; 12] = std::array::from_fn(|_| rand::random());
     let cipher = Aes256Gcm::new_from_slice(&derive_key(pass, &salt)?).map_err(|e| e.to_string())?;
     let ct = cipher
-        .encrypt(Nonce::from_slice(&nonce), plain.as_slice())
+        .encrypt(&nonce.into(), plain.as_slice())
         .map_err(|e| e.to_string())?;
     serde_json::to_string(&serde_json::json!({
         "v": ENC_VERSION,
@@ -122,6 +122,8 @@ pub(crate) fn decrypt_map(raw: &str, pass: &str) -> Result<HashMap<String, Strin
         .iter()
         .filter_map(|x| x.as_u64().map(|n| n as u8))
         .collect();
+    let nonce = Nonce::try_from(nonce.as_slice())
+        .map_err(|_| "keys.json: invalid nonce length")?;
     let ct: Vec<u8> = v["data"]
         .as_array()
         .ok_or("keys.json: missing data")?
@@ -130,7 +132,7 @@ pub(crate) fn decrypt_map(raw: &str, pass: &str) -> Result<HashMap<String, Strin
         .collect();
     let cipher = Aes256Gcm::new_from_slice(&derive_key(pass, &salt)?).map_err(|e| e.to_string())?;
     let plain = cipher
-        .decrypt(Nonce::from_slice(&nonce), ct.as_slice())
+        .decrypt(&nonce, ct.as_slice())
         .map_err(|e| format!("keys.json decrypt failed — check DB_KEYS_PASSPHRASE: {e}"))?;
     serde_json::from_slice(&plain).map_err(|e| e.to_string())
 }

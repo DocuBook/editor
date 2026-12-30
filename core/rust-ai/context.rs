@@ -85,7 +85,7 @@ fn stored_results() -> MutexGuard<'static, ResultStore> {
 /// Random handle so callers sharing a process cannot feasibly guess each other's results.
 fn new_result_handle() -> String {
     let mut bytes = [0u8; 32];
-    getrandom::getrandom(&mut bytes).expect("operating system random source is unavailable");
+    getrandom::fill(&mut bytes).expect("operating system random source is unavailable");
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 

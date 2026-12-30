@@ -103,11 +103,9 @@ fn fetch_refspecs(remote: &git2::Remote<'_>, name: &str) -> Result<Vec<String>, 
     let values = remote.fetch_refspecs().map_err(git_error)?;
     let mut refspecs = Vec::new();
     for value in values.iter() {
-        if let Some(value) = value.map_err(git_error)? {
-            let value = value.trim();
-            if !value.is_empty() {
-                refspecs.push(value.to_string());
-            }
+        let value = value.map_err(git_error)?.trim();
+        if !value.is_empty() {
+            refspecs.push(value.to_string());
         }
     }
     if refspecs.is_empty() {

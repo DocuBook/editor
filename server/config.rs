@@ -631,7 +631,7 @@ impl AuthState {
             return;
         }
         let mut bytes = [0u8; 32];
-        getrandom::getrandom(&mut bytes).expect("operating system random source is unavailable");
+        getrandom::fill(&mut bytes).expect("operating system random source is unavailable");
         let token: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
         tracing::warn!(
             event = "setup_token_generated",

@@ -72,7 +72,7 @@ impl Git {
 
         let branch = resolve_initial_branch(branch)?;
         let mut options = RepositoryInitOptions::new();
-        options.initial_head(&branch);
+        options.initial_head(&branch).map_err(git_error)?;
         Repository::init_opts(&self.repo_path, &options).map_err(git_error)?;
 
         let path = std::path::Path::new(&self.repo_path).join(".gitignore");

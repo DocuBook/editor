@@ -83,7 +83,6 @@ impl Git {
                     upstream = tracking
                         .name()
                         .ok()
-                        .flatten()
                         .unwrap_or_default()
                         .to_string();
                     if let (Some(local_id), Some(upstream_id)) =

@@ -223,9 +223,7 @@ fn push_remote(
     let names = repo.remotes().map_err(git_error)?;
     let mut first = None;
     for name in names.iter() {
-        let Some(name) = name.map_err(git_error)? else {
-            continue;
-        };
+        let name = name.map_err(git_error)?;
         if name == "origin" {
             return Ok(name.to_string());
         }
@@ -238,10 +236,9 @@ fn configured_push_refspecs(remote: &git2::Remote<'_>) -> Result<Vec<String>, St
     let values = remote.push_refspecs().map_err(git_error)?;
     let mut refspecs = Vec::new();
     for value in values.iter() {
-        if let Some(value) = value.map_err(git_error)? {
-            if !value.is_empty() {
-                refspecs.push(value.to_string());
-            }
+        let value = value.map_err(git_error)?;
+        if !value.is_empty() {
+            refspecs.push(value.to_string());
         }
     }
     Ok(refspecs)
