@@ -121,11 +121,12 @@ function textCharacters(markdown: string, node: MarkdownNode): SourceCharacter[]
   }
   if (node.type === 'image') return valueCharacters(markdown, node, node.alt ?? '')
   if (node.type === 'break') return [{ value: '\n', offset: Math.max(nodeStart(node), nodeEnd(node) - 1) }]
-  /* A list item owns only its first line; the continuation is a BlockNote child
-     block of its own and must not leak into the item's own alignment. */
+  /* BlockNote 0.59+ keeps a list item's continuation lines in the item's own
+     content (joined with `\n`), so only sublists and subsequent child blocks
+     belong to `children`. */
   if (node.type === 'listItem') {
     const own = listItemContent(node)
-    return own ? listItemParts(markdown, own).first : []
+    return own ? textCharacters(markdown, own) : []
   }
   return (node.children ?? []).flatMap(child => child.type === 'list' ? [] : textCharacters(markdown, child))
 }
@@ -135,47 +136,16 @@ function listItemContent(node: MarkdownNode): MarkdownNode | undefined {
   return (node.children ?? []).find(child => child.type !== 'list')
 }
 
-/** A list item's own Markdown block may hold soft or hard line breaks that
- *  BlockNote splits into the item's own inline content plus a nested paragraph
- *  holding the continuation lines. The item's alignment must stop at the first
- *  break and the rest becomes a child source block, or every caret in the item
- *  maps into the continuation (and the continuation maps to offset 0).
- *
- *  The split is found from the source newline, not from an AST text value:
- *  CommonMark drops the soft break when inline markup follows (`- a\n  **b**`).
- *
- *  Not modelled, because BlockNote's parser does not nest them either: a
- *  continuation line indented less than the item's content (`- a\nb`), a sublist
- *  at the same indent (`- a\n  b\n  - c`), and a task continuation
- *  (`- [ ] a\n  b`). BlockNote hoists those to top-level blocks; mirroring that
- *  would mean re-implementing its line grouping. The app's serializer never
- *  writes these shapes (see markdownSerialization). */
-function listItemParts(markdown: string, own: MarkdownNode): { first: SourceCharacter[]; continuation?: SourceBlock } {
-  const characters = textCharacters(markdown, own)
-  const newline = markdown.indexOf('\n', nodeStart(own))
-  if (newline < 0 || newline >= nodeEnd(own)) return { first: characters }
-  const first = characters.filter(character => character.offset < newline)
-  const rest = characters.filter(character => character.offset > newline)
-  if (!rest.length) return { first }
-  return {
-    first,
-    continuation: { start: rest[0].offset, end: rest[rest.length - 1].offset + 1, characters: rest, children: [] },
-  }
-}
-
 /** Child blocks of a container that BlockNote models as nested blocks: a list
- *  item's continuation paragraph and its sublists, in source order. */
+ *  item's sublists and following child blocks, in source order. */
 function childBlocks(markdown: string, node: MarkdownNode): SourceBlock[] {
   if (node.type !== 'listItem') return []
   const children = node.children ?? []
   const ownIndex = children.findIndex(child => child.type !== 'list')
-  const own = ownIndex < 0 ? undefined : children[ownIndex]
   const rest = ownIndex < 0 ? children : children.slice(ownIndex + 1)
-  const blocks = rest.flatMap(child => child.type === 'list'
+  return rest.flatMap(child => child.type === 'list'
     ? sourceBlocks(markdown, child.children ?? [])
     : [sourceBlock(markdown, child)])
-  const continuation = own ? listItemParts(markdown, own).continuation : undefined
-  return continuation ? [continuation, ...blocks] : blocks
 }
 
 function sourceBlock(markdown: string, node: MarkdownNode): SourceBlock {

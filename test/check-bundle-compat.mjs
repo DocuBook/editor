@@ -123,6 +123,16 @@ for (const file of cssFiles) {
           ignoredSeen.add(usage.feature);
           return;
         }
+        // BlockNote 0.59 emits display-p3 / lab() overrides inside @supports
+        // blocks after plain hex fallbacks — safe on Chrome 105–110 / Safari 15.4.
+        const parentAtRule = usage.usage?.parent?.parent;
+        if (
+          (usage.feature === "css-color-function" || usage.feature === "css-lch-lab") &&
+          parentAtRule?.type === "atrule" &&
+          parentAtRule.name === "supports"
+        ) {
+          return;
+        }
         cssCount++;
         const at = usage.usage?.source?.start;
         failures.push(

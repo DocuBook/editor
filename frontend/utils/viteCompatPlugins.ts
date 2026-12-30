@@ -89,3 +89,47 @@ export function tiptapViewProxyCompat(): Plugin {
     },
   }
 }
+
+/** @blocknote/core 0.59 introduced 4 regex lookbehinds (`(?<!...)`), which
+ *  throw `SyntaxError` on Safari 15.4 (macOS 12 WKWebView) at runtime —
+ *  including inside `code-input-rules`, which runs on editor creation.
+ *  Rewrite each to an equivalent lookbehind-free form. */
+const LOOKBEHIND_REWRITES: Array<[string, string]> = [
+  [
+    '/(?<!\\\\)(\\\\*)([`*_~[\\]]|<(?=[A-Za-z/!?]))/g',
+    '/(\\\\*)([`*_~[\\]]|<(?=[A-Za-z/!?]))/g',
+  ],
+  [
+    '/(?<!\\\\)\\\\+$/',
+    '/\\\\+$/',
+  ],
+  [
+    'find: /(?<!`)`([^`]+)`(?!`)$/,\n\t\t\treplace: ({ match: e }) => ({',
+    'find: /`([^`]+)`(?!`)$/,\n\t\t\treplace: ({ match: e }) => e.index && e.input?.[e.index - 1] === "`" ? void 0 : ({',
+  ],
+  [
+    'find: /(?<!`)`([^`]+)`(?!`) $/,\n\t\t\treplace: ({ match: e }) => ({',
+    'find: /`([^`]+)`(?!`) $/,\n\t\t\treplace: ({ match: e }) => e.index && e.input?.[e.index - 1] === "`" ? void 0 : ({',
+  ],
+]
+
+export function blocknoteLookbehindCompat(): Plugin {
+  return {
+    name: 'blocknote-lookbehind-compat',
+    transform(code, id) {
+      if (!id.includes('/@blocknote/core/dist/')) return
+      if (!code.includes('(?<!')) return
+      let next = code
+      for (const [from, to] of LOOKBEHIND_REWRITES) {
+        if (next.includes(from)) next = next.replace(from, to)
+      }
+      if (next.includes('(?<!')) {
+        throw new Error(
+          `[viteCompatPlugins] blocknoteLookbehindCompat: remaining lookbehind in ${id}. ` +
+            'The @blocknote/core bundle changed — update LOOKBEHIND_REWRITES in frontend/utils/viteCompatPlugins.ts.',
+        )
+      }
+      return next === code ? undefined : next
+    },
+  }
+}

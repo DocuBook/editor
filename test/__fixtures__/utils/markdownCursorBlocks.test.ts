@@ -80,7 +80,7 @@ const CASES: [string, string][] = [
   ['toggle summary markup', '<details>\n<summary><strong>boldsum</strong> &lt;kbd&gt; &amp; tail</summary>\n\nbodyword\n\n</details>\n'],
   ['empty toggle', '<details>\n<summary>emptytoggle</summary>\n\n</details>\n\nafterword\n'],
   ['list item child blocks', '- itemword\n\n  childpara\n\n  ```js\n  childcode\n  ```\n\n- nextitem\n'],
-  ['task child block', '- [ ] taskword\n\n      tasknote\n'],
+  ['task child block', '- [ ] taskword\n\n  tasknote\n'],
   ['heading <br>', '## headone<br>headtwo\n'],
   ['list item <br>', '- itemone<br>itemtwo\n- nextitem\n'],
 ]

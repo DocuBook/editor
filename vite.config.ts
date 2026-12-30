@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { blocknoteMathWhitespaceCompat, tiptapViewProxyCompat } from './frontend/utils/viteCompatPlugins.js'
+import { blocknoteLookbehindCompat, blocknoteMathWhitespaceCompat, tiptapViewProxyCompat } from './frontend/utils/viteCompatPlugins.js'
 
 /**
  * Safari 15 (WKWebView, Tauri on macOS 12) doesn't support regex lookbehind.
@@ -32,7 +32,7 @@ function markedLookbehindCompat(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), markedLookbehindCompat(), blocknoteMathWhitespaceCompat(), tiptapViewProxyCompat()],
+  plugins: [react(), tailwindcss(), markedLookbehindCompat(), blocknoteLookbehindCompat(), blocknoteMathWhitespaceCompat(), tiptapViewProxyCompat()],
   clearScreen: false,
   server: { port: 5173, strictPort: true, proxy: { '/api': 'http://localhost:4282' } },
   envPrefix: ['VITE_', 'TAURI_'],
@@ -82,7 +82,7 @@ export default defineConfig({
       transform: { target: ['es2021', 'chrome105', 'safari15'] },
       // Merged with Vite's own dep plugin: our transform hooks run on the dep
       // sources before bundling, so the patched code is what gets cached.
-      plugins: [blocknoteMathWhitespaceCompat() as any, tiptapViewProxyCompat() as any] as any,
+      plugins: [blocknoteLookbehindCompat() as any, blocknoteMathWhitespaceCompat() as any, tiptapViewProxyCompat() as any] as any,
     },
   },
 })

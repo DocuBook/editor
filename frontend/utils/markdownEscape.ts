@@ -140,7 +140,33 @@ export function isActiveContentUrl(url: unknown): boolean {
 
 type Inline = { type: string; text?: string; href?: string; styles?: Record<string, unknown>; content?: unknown }
 
-function escapeInlineContent(items: unknown, lineStarts: boolean, htmlBreaks = false): unknown {
+function escapeDollarsOnly(text: string): string {
+  const escapeRuns = (dollars: boolean) => {
+    let out = ''
+    let last = 0
+    const patch = (slice: string) => {
+      if (!dollars) return slice
+      let buf = ''
+      for (let i = 0; i < slice.length; i++) {
+        const ch = slice[i]
+        const next = slice[i + 1]
+        if (ch === '\\' && next !== undefined && '\\()[]$'.includes(next)) buf += '\\\\'
+        else if (ch === '$') buf += '\\$'
+        else buf += ch
+      }
+      return buf
+    }
+    for (const match of text.matchAll(VERBATIM)) {
+      out += patch(text.slice(last, match.index)) + match[0]
+      last = match.index! + match[0].length
+    }
+    return out + patch(text.slice(last))
+  }
+  const plain = escapeRuns(false)
+  return mathDollarToMathML(plain) !== plain ? escapeRuns(true) : plain
+}
+
+function escapeInlineContent(items: unknown, lineStarts: boolean, htmlBreaks = false, inlineSyntax = true): unknown {
   if (!Array.isArray(items)) return items
   let atLineStart = lineStarts
   return items.flatMap((item: Inline) => {
@@ -154,31 +180,43 @@ function escapeInlineContent(items: unknown, lineStarts: boolean, htmlBreaks = f
           ...(part ? [{ ...item, text: part }] : []),
         ])
       }
-      let text = item.styles?.code ? item.text : escapeMarkdownText(item.text, atLineStart)
+      let text = item.styles?.code
+        ? item.text
+        : inlineSyntax
+          ? escapeMarkdownText(item.text, atLineStart)
+          : escapeDollarsOnly(item.text)
       if (htmlBreaks) text = text.split('\n').join(HARD_BREAK)
       atLineStart = lineStarts && !htmlBreaks && item.text.endsWith('\n')
       return text === item.text ? item : { ...item, text }
     }
     atLineStart = false
     if (item?.type === 'link') {
-      const content = escapeInlineContent(item.content, false, htmlBreaks)
+      const content = escapeInlineContent(item.content, false, htmlBreaks, inlineSyntax)
       return isActiveContentUrl(item.href) ? (content as Inline[]) : { ...item, content }
     }
     return item
   })
 }
 
-function escapeTableContent(content: any): unknown {
+function escapeTableContent(content: any, inlineSyntax = true): unknown {
   if (content?.type !== 'tableContent' || !Array.isArray(content.rows)) return content
   return {
     ...content,
     rows: content.rows.map((row: any) => ({
       ...row,
       cells: (row.cells ?? []).map((cell: any) => (Array.isArray(cell)
-        ? escapeInlineContent(cell, false)
-        : { ...cell, content: escapeInlineContent(cell?.content, false) })),
+        ? escapeInlineContent(cell, false, false, inlineSyntax)
+        : { ...cell, content: escapeInlineContent(cell?.content, false, false, inlineSyntax) })),
     })),
   }
+}
+
+export interface EscapeBlocksOptions {
+  /** Whether to escape Markdown syntax (`*`, `_`, `` ` ``, `#`, …). Defaults to
+   *  `true`; pass `false` when the exporter (BlockNote 0.59+) already escapes
+   *  it natively, so only `$` math pairs, `HARD_BREAK`, and active-content URLs
+   *  are processed here. */
+  inlineSyntax?: boolean
 }
 
 /** A copy of `blocks` made safe to write to a note: prose text is escaped, and a
@@ -192,16 +230,19 @@ function escapeTableContent(content: any): unknown {
  *  already blanks a target it rejects as written (`javascript:`), but not one that
  *  only becomes a scheme once a reader decodes a character reference. A toggle's
  *  summary needs nothing: it is HTML, where `&` is written as `&amp;`. */
-export function escapeBlocksForMarkdown<Block>(blocks: Block[]): Block[] {
+export function escapeBlocksForMarkdown<Block>(blocks: Block[], options: EscapeBlocksOptions = {}): Block[] {
+  const inlineSyntax = options.inlineSyntax ?? true
   return blocks.map((original: any) => {
     const block = URL_BLOCKS.has(original?.type) && isActiveContentUrl(original.props?.url)
       ? { ...original, props: { ...original.props, url: '' } }
       : original
-    const children = Array.isArray(block?.children) && block.children.length ? escapeBlocksForMarkdown(block.children) : block?.children
+    const children = Array.isArray(block?.children) && block.children.length
+      ? escapeBlocksForMarkdown(block.children, options)
+      : block?.children
     if (!PROSE_BLOCKS.has(block?.type)) return children === block?.children ? block : { ...block, children }
     const content = block.type === 'table'
-      ? escapeTableContent(block.content)
-      : escapeInlineContent(block.content, true, SINGLE_LINE_BLOCKS.has(block.type))
+      ? escapeTableContent(block.content, inlineSyntax)
+      : escapeInlineContent(block.content, true, SINGLE_LINE_BLOCKS.has(block.type), inlineSyntax)
     return { ...block, content, children }
   })
 }

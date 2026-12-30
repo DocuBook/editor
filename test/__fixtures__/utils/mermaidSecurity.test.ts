@@ -1,57 +1,39 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { renderDiagram } from '@blocknote/diagram-block'
 
-/** Mermaid renders note-supplied text into SVG that the preview injects with
- *  `dangerouslySetInnerHTML`. `securityLevel: 'strict'` is what makes Mermaid
- *  sanitize that output, so the regression this file guards is a silent
- *  downgrade — by a library upgrade changing its default, or by a caller
- *  passing its own options.
- *
- *  Real rendering is not exercised here: Mermaid needs SVG layout APIs
- *  (`getBBox`, `getComputedTextLength`) that jsdom does not implement, so a
- *  render-based test would hang. The security contract we own is the config we
- *  hand Mermaid, and that is what is asserted. */
-const mermaid = vi.hoisted(() => ({
-  initialize: vi.fn(),
-  render: vi.fn(),
-  parse: vi.fn(),
-}))
+/** `@blocknote/diagram-block` 0.59+ renders note-supplied diagram source via
+ *  Pele into pure SVG that the preview injects with `dangerouslySetInnerHTML`.
+ *  Verify that HTML tags, event handlers, and `javascript:` links can never
+ *  survive into the emitted SVG, and that no `<foreignObject>` is produced. */
+describe('diagram rendering security', () => {
+  it('escapes HTML tags and event handlers in node labels without foreignObject', async () => {
+    const result = await renderDiagram(
+      'graph TD\n  A["<script>alert(1)</script>"] --> B["<img src=x onerror=alert(2)>"]',
+    )
 
-vi.mock('mermaid', () => ({ default: mermaid }))
-vi.mock('../../../frontend/utils/mathRenderCache', () => ({ installKatexRenderCache: () => {} }))
-
-import { installRenderCaches } from '../../../frontend/utils/renderCacheInstall'
-
-const originalInitialize = mermaid.initialize
-
-describe('mermaid security pinning', () => {
-  it('forces strict on every initialize call, including library defaults', () => {
-    installRenderCaches()
-
-    // @blocknote/diagram-block calls exactly this shape: its own options, no
-    // securityLevel at all.
-    mermaid.initialize({ htmlLabels: false, startOnLoad: false, suppressErrorRendering: true })
-
-    expect(originalInitialize).toHaveBeenLastCalledWith({
-      htmlLabels: false,
-      startOnLoad: false,
-      suppressErrorRendering: true,
-      securityLevel: 'strict',
-    })
+    expect(result.error).toBeUndefined()
+    if (result.error !== undefined) return
+    expect(result.svg).not.toMatch(/<script/i)
+    expect(result.svg).not.toMatch(/<img/i)
+    expect(result.svg).not.toMatch(/onerror=/i)
+    expect(result.svg).not.toMatch(/<foreignObject/i)
   })
 
-  it('cannot be downgraded by a caller that asks for loose', () => {
-    installRenderCaches()
+  it('does not emit javascript: links from click directives', async () => {
+    const result = await renderDiagram(
+      'graph TD\n  A[Hello] --> B[World]\n  click A "javascript:alert(3)"',
+    )
 
-    mermaid.initialize({ securityLevel: 'loose' })
-
-    expect(originalInitialize).toHaveBeenLastCalledWith({ securityLevel: 'strict' })
+    if (result.error !== undefined) return
+    expect(result.svg).not.toMatch(/javascript:/i)
+    expect(result.svg).not.toMatch(/\shref=/i)
   })
 
-  it('pins strict even when initialize is called with no options', () => {
-    installRenderCaches()
+  it('rejects javascript: inside style directives instead of passing them through', async () => {
+    const result = await renderDiagram(
+      'graph TD\n  A[Hello] --> B[World]\n  style A fill:url(javascript:alert(4))',
+    )
 
-    mermaid.initialize()
-
-    expect(originalInitialize).toHaveBeenLastCalledWith({ securityLevel: 'strict' })
+    expect(result.error).toBeDefined()
   })
 })

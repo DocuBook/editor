@@ -54,9 +54,21 @@ function convertMath(markdown: string): string {
   out = out.replace(/\\\\/g, BACKSLASH).replace(/\\\$/g, ESC);
 
   // Keep already-canonical tool HTML untouched while normalizing delimiters in
-  // surrounding paragraph content.
-  out = out.replace(/<math\b[\s\S]*?<\/math>/gi, (match) => {
-    protectedMath.push(match);
+  // surrounding paragraph content. Rebuild from the TeX annotation alone so an
+  // unexpected child (e.g. `<img>`) cannot break out of `<math>` under HTML5
+  // foreign-content parsing, and wrap bare block math in `<div>` for BlockNote 0.59.
+  out = out.replace(/<math\b[\s\S]*?<\/math>/gi, (match, offset: number, source: string) => {
+    const isBlock = /\bdisplay\s*=\s*["']block["']/i.test(match);
+    const annotation = match.match(
+      /<annotation\b[^>]*encoding\s*=\s*["']application\/x-tex["'][^>]*>([\s\S]*?)<\/annotation>/i,
+    );
+    const clean = annotation
+      ? `<math display="${isBlock ? "block" : "inline"}"><annotation encoding="application/x-tex">${escapeMathLatex(annotation[1])}</annotation></math>`
+      : match;
+    const wrapped = isBlock && annotation && !/<div>\s*$/i.test(source.slice(0, offset))
+      ? `<div>${clean}</div>`
+      : clean;
+    protectedMath.push(wrapped);
     return `${MATH}${protectedMath.length - 1}${MATH}`;
   });
 
