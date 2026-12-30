@@ -23,11 +23,11 @@
     "test:e2e:ai-mention": "node test/ai-mention.mjs"
   },
   "dependencies": {
-    "@blocknote/core": "0.57.0",
-    "@blocknote/diagram-block": "0.57.0",
-    "@blocknote/mantine": "0.57.0",
-    "@blocknote/math-block": "0.57.0",
-    "@blocknote/react": "0.57.0",
+    "@blocknote/core": "0.59.0",
+    "@blocknote/diagram-block": "0.59.0",
+    "@blocknote/mantine": "0.59.0",
+    "@blocknote/math-block": "0.59.0",
+    "@blocknote/react": "0.59.0",
     "@mantine/core": "9.9.3",
     "@mantine/hooks": "9.9.3",
     "@tauri-apps/api": "2.13.0",
