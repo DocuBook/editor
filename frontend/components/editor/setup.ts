@@ -371,7 +371,7 @@ export const codeBlockShortcuts = createExtension({
   inputRules: [
     {
       find: /^```(.*?)\s$/,
-      replace: ({ editor, match }: any) => {
+      replace: ({ editor, match }) => {
         const language = match[1].trim()
         if (language.toLowerCase() === 'mermaid') {
           const blockId = editor?.getTextCursorPosition?.().block?.id
@@ -380,7 +380,7 @@ export const codeBlockShortcuts = createExtension({
               if (editor._tiptapEditor?.isDestroyed) return
               if (editor.getBlock?.(blockId)?.type !== 'diagram') return
               editor.getExtension?.(SourceBlockWithPreviewExtension)
-                ?.store.setState((state: any) => ({ ...state, popupOpen: blockId }))
+                ?.store.setState((state) => ({ ...state, popupOpen: blockId }))
               editor.setTextCursorPosition?.(blockId, 'end')
               editor.focus?.()
             })
