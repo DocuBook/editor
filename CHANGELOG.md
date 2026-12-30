@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/DocuBook/editor/compare/v0.10.0...v0.10.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **editor:** fix mermaid input rule/parsing and BlockNote 0.59 editor background ([#571](https://github.com/DocuBook/editor/issues/571)) ([ea7a3c1](https://github.com/DocuBook/editor/commit/ea7a3c13b11ca36df4bae8c6f2a333a3d37a5922))
+
 ## v0.10.0 — 2026-12-30
 
 
