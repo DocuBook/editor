@@ -420,7 +420,7 @@ dependencies = [
 
 [[package]]
 name = "docubook-core"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "ammonia",
  "bytes",
@@ -442,7 +442,7 @@ dependencies = [
 
 [[package]]
 name = "docubook-server"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "aes-gcm",
  "ammonia",
