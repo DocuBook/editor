@@ -1,4 +1,6 @@
 import { afterEach, describe, it, expect } from 'vitest'
+import { BlockNoteEditor } from '@blocknote/core'
+import { MathRenderExtension } from '@blocknote/math-block'
 import { codeBlockShortcuts, getSchema, isCodeBlockHeaderField, setPreviewRenderingPaused } from '../../../frontend/components/editor/setup'
 
 /** getSchema() is pure schema construction (no editor instance, no DOM
@@ -69,5 +71,30 @@ describe('editor schema — code block header keys', () => {
     // field still receives the character); false => the document keeps its keys.
     expect(keydown(null, { target: headerField })).toBe(true)
     expect(keydown(null, { target: editorBody })).toBe(false)
+  })
+})
+
+/** @blocknote/math-block 0.59+ renders via the `math-render` extension
+ *  (`MathRenderExtension`); without it, opening any note with block or inline
+ *  math throws "Math renderer extension is not registered". */
+describe('editor schema — math renderer extension', () => {
+  it('registers math-render on both mathBlock and inline math specs', () => {
+    const schema: any = getSchema()
+    const hasMathRender = (spec: any) =>
+      Array.isArray(spec?.extensions) && spec.extensions.includes(MathRenderExtension)
+
+    expect(hasMathRender(schema.blockSpecs.mathBlock)).toBe(true)
+    expect(hasMathRender(schema.inlineContentSpecs.math)).toBe(true)
+  })
+
+  it('exposes the math-render extension on an editor created with getSchema()', () => {
+    const editor = BlockNoteEditor.create({ schema: getSchema() as any })
+    try {
+      const renderer: any = editor.getExtension('math-render')
+      expect(renderer).toBeDefined()
+      expect(renderer.render).toBeTypeOf('function')
+    } finally {
+      editor._tiptapEditor?.destroy()
+    }
   })
 })
