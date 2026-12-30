@@ -31,8 +31,10 @@ jobs:
       - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
         with:
           tool: cargo-audit@0.22.2
+      # RUSTSEC-2026-0733 (eventsource-stream 0.2.3 UTF-8 BOM panic) has no
+      # upstream fix yet; core/rust-ai/sse.rs strips any leading BOM before parsing.
       - name: cargo audit
         run: |
-          cd src-tauri && cargo audit
-          cd ../server && cargo audit
-          cd ../core && cargo audit
+          cd src-tauri && cargo audit --ignore RUSTSEC-2026-0733
+          cd ../server && cargo audit --ignore RUSTSEC-2026-0733
+          cd ../core && cargo audit --ignore RUSTSEC-2026-0733

@@ -22,11 +22,17 @@ pub type EventSender = mpsc::Sender<Result<AiEvent, String>>;
 /// The SSE parser buffers a whole event before yielding it, so a limit applied
 /// downstream of it only runs after the allocation has already happened. Capping the
 /// raw chunks keeps that in-flight buffer bounded no matter what the provider sends.
+/// Leading UTF-8 byte order mark. `eventsource-stream` 0.2.3 panics when a stream
+/// begins with one (RUSTSEC-2026-0733), and no fixed release is available yet.
+const UTF8_BOM: [u8; 3] = [0xEF, 0xBB, 0xBF];
+
 struct BoundedBytes<S> {
     inner: S,
     seen: usize,
     limit: usize,
     tripped: bool,
+    bom_matched: usize,
+    bom_done: bool,
 }
 
 impl<S> BoundedBytes<S> {
@@ -36,6 +42,8 @@ impl<S> BoundedBytes<S> {
             seen: 0,
             limit,
             tripped: false,
+            bom_matched: 0,
+            bom_done: false,
         }
     }
 }
@@ -81,18 +89,59 @@ where
         if this.tripped {
             return Poll::Ready(None);
         }
-        match Pin::new(&mut this.inner).poll_next(cx) {
-            Poll::Ready(Some(Ok(chunk))) => {
-                this.seen = this.seen.saturating_add(chunk.len());
-                if this.seen > this.limit {
-                    this.tripped = true;
-                    return Poll::Ready(Some(Err(BodyError::TooLarge)));
+        loop {
+            match Pin::new(&mut this.inner).poll_next(cx) {
+                Poll::Ready(Some(Ok(chunk))) => {
+                    this.seen = this.seen.saturating_add(chunk.len());
+                    if this.seen > this.limit {
+                        this.tripped = true;
+                        return Poll::Ready(Some(Err(BodyError::TooLarge)));
+                    }
+                    if this.bom_done {
+                        return Poll::Ready(Some(Ok(chunk)));
+                    }
+                    let mut idx = 0;
+                    while idx < chunk.len() && this.bom_matched < UTF8_BOM.len() {
+                        if chunk[idx] == UTF8_BOM[this.bom_matched] {
+                            this.bom_matched += 1;
+                            idx += 1;
+                        } else {
+                            this.bom_done = true;
+                            if this.bom_matched == 0 {
+                                return Poll::Ready(Some(Ok(chunk)));
+                            }
+                            let mut out = bytes::BytesMut::with_capacity(
+                                this.bom_matched + (chunk.len() - idx),
+                            );
+                            out.extend_from_slice(&UTF8_BOM[..this.bom_matched]);
+                            out.extend_from_slice(&chunk[idx..]);
+                            return Poll::Ready(Some(Ok(out.freeze())));
+                        }
+                    }
+                    if this.bom_matched == UTF8_BOM.len() {
+                        this.bom_done = true;
+                        let rest = chunk.slice(idx..);
+                        if !rest.is_empty() {
+                            return Poll::Ready(Some(Ok(rest)));
+                        }
+                    }
+                    // Otherwise the chunk was entirely a full or partial BOM prefix; pull next chunk.
                 }
-                Poll::Ready(Some(Ok(chunk)))
+                Poll::Ready(Some(Err(error))) => {
+                    return Poll::Ready(Some(Err(BodyError::Transport(error))));
+                }
+                Poll::Ready(None) => {
+                    if !this.bom_done && this.bom_matched > 0 {
+                        this.bom_done = true;
+                        return Poll::Ready(Some(Ok(bytes::Bytes::copy_from_slice(
+                            &UTF8_BOM[..this.bom_matched],
+                        ))));
+                    }
+                    this.bom_done = true;
+                    return Poll::Ready(None);
+                }
+                Poll::Pending => return Poll::Pending,
             }
-            Poll::Ready(Some(Err(error))) => Poll::Ready(Some(Err(BodyError::Transport(error)))),
-            Poll::Ready(None) => Poll::Ready(None),
-            Poll::Pending => Poll::Pending,
         }
     }
 }
@@ -1070,6 +1119,60 @@ mod tests {
             Some(Err(BodyError::TooLarge))
         ));
         assert!(bounded.next().await.is_none());
+    }
+
+    #[tokio::test]
+    async fn bounded_bytes_strips_leading_utf8_bom() {
+        use futures_util::StreamExt as _;
+
+        // Split across three chunks — must drop the BOM completely and pass through payload.
+        let inner = futures_util::stream::iter(vec![
+            Ok::<_, std::io::Error>(bytes::Bytes::from_static(&[0xEF])),
+            Ok(bytes::Bytes::from_static(&[0xBB])),
+            Ok(bytes::Bytes::from_static(&[0xBF])),
+            Ok(bytes::Bytes::from_static(b"data: ok\n\n")),
+        ]);
+        let mut events = std::pin::pin!(BoundedBytes::new(inner, 64).eventsource());
+        let event = events
+            .next()
+            .await
+            .expect("event expected")
+            .expect("BOM must not break SSE parsing");
+        assert_eq!(event.data, "ok");
+
+        // Single-chunk BOM followed by data.
+        let single = futures_util::stream::iter(vec![Ok::<_, std::io::Error>(
+            bytes::Bytes::from_static(b"\xEF\xBB\xBFdata: hi\n\n"),
+        )]);
+        let mut out = Vec::new();
+        let mut bounded = BoundedBytes::new(single, 64);
+        while let Some(chunk) = bounded.next().await {
+            out.extend_from_slice(&chunk.unwrap());
+        }
+        assert_eq!(out, b"data: hi\n\n");
+
+        // Partial prefix that is NOT a BOM must be preserved intact.
+        let partial = futures_util::stream::iter(vec![
+            Ok::<_, std::io::Error>(bytes::Bytes::from_static(&[0xEF, 0xBB])),
+            Ok(bytes::Bytes::from_static(b"x")),
+        ]);
+        let mut out = Vec::new();
+        let mut bounded = BoundedBytes::new(partial, 64);
+        while let Some(chunk) = bounded.next().await {
+            out.extend_from_slice(&chunk.unwrap());
+        }
+        assert_eq!(out, b"\xEF\xBBx");
+
+        // Stream ending on a partial BOM prefix must flush those bytes instead of dropping them.
+        let truncated = futures_util::stream::iter(vec![Ok::<_, std::io::Error>(
+            bytes::Bytes::from_static(&[0xEF, 0xBB]),
+        )]);
+        let mut out = Vec::new();
+        let mut bounded = BoundedBytes::new(truncated, 64);
+        while let Some(chunk) = bounded.next().await {
+            out.extend_from_slice(&chunk.unwrap());
+        }
+        assert_eq!(out, b"\xEF\xBB");
     }
 
     #[tokio::test]
