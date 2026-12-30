@@ -277,7 +277,10 @@ impl Sessions {
     /** Deterministic hash of the token — random 256-bit secrets, SHA-256 is
      *  the right primitive (argon2's random salt would break lookup). */
     fn hash(token: &str) -> String {
-        format!("{:x}", Sha256::digest(token.as_bytes()))
+        Sha256::digest(token.as_bytes())
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect()
     }
 
     pub fn create(&self, ttl: Duration) -> Result<String, String> {
@@ -356,9 +359,12 @@ mod tests {
     use super::*;
 
     fn tmp() -> std::path::PathBuf {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
         let d = std::env::temp_dir().join(format!(
-            "db-auth-test-{}-{}",
+            "db-auth-test-{}-{}-{}",
             std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed),
             std::time::SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap()
