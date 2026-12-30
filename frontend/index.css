@@ -212,7 +212,7 @@ html[data-toolbar-popup-open] .bn-editor {
     position: sticky;
     right: 0;
     z-index: 1;
-    box-shadow: -8px 0 8px -2px var(--bn-colors-menu-background);
+    box-shadow: -8px 0 8px -2px var(--bn-menu-background);
 }
 /* Collapsed rather than removed: its 2px flex gap is the row's end padding. */
 .bn-mantine .bn-toolbar .formatting-toolbar-pinned.is-hidden {
@@ -253,7 +253,9 @@ html[data-toolbar-popup-open] .bn-editor {
 /* No card chrome anywhere: the document sits directly on the pane background,
    with no border or radius of its own. */
 #root .bn-root {
-    --bn-colors-editor-background: var(--color-background);
+    --bn-background-color-editor: var(--color-background);
+    --bn-editor-background: var(--color-background);
+    --bn-editor-radius: 0px;
 }
 
 /* Writing-column gutter — single source for both editor modes. BlockNote
