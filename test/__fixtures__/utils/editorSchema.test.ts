@@ -98,3 +98,45 @@ describe('editor schema — math renderer extension', () => {
     }
   })
 })
+
+describe('editor schema — mermaid diagram input rule and parsing', () => {
+  it('turns ```mermaid / ```Mermaid input rules into diagram blocks while keeping other languages as codeBlock', () => {
+    const extension: any = (codeBlockShortcuts as any)({ editor: {} })
+    const rule = extension.inputRules[0]
+
+    expect(rule.replace({ match: ['```mermaid ', 'mermaid'] })).toEqual({
+      type: 'diagram',
+      props: {},
+      content: [],
+    })
+    expect(rule.replace({ match: ['```Mermaid\n', 'Mermaid'] })).toEqual({
+      type: 'diagram',
+      props: {},
+      content: [],
+    })
+    expect(rule.replace({ match: ['```ts ', 'ts'] })).toEqual({
+      type: 'codeBlock',
+      props: { language: 'ts' },
+      content: [],
+    })
+  })
+
+  it('parses bare mermaid fences case-insensitively while preserving titled code blocks', () => {
+    const parse = (getSchema() as any).blockSpecs.diagram.implementation.parse
+    const makePre = (attr: string, cls = '') => ({
+      tagName: 'PRE',
+      childElementCount: 1,
+      firstElementChild: {
+        tagName: 'CODE',
+        className: cls,
+        getAttribute: (name: string) => (name === 'data-language' ? attr : null),
+      },
+    })
+
+    expect(parse(makePre('mermaid'))).toEqual({})
+    expect(parse(makePre('Mermaid'))).toEqual({})
+    expect(parse(makePre('', 'language-MERMAID'))).toEqual({})
+    expect(parse(makePre('mermaid title="My diagram"'))).toBeUndefined()
+    expect(parse(makePre('ts'))).toBeUndefined()
+  })
+})

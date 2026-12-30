@@ -2,6 +2,7 @@ import { createElement, Fragment, useRef, useState, useSyncExternalStore } from 
 import { Select } from '@mantine/core'
 import { createHeadingBlockSpec, BlockNoteSchema, defaultBlockSpecs, defaultInlineContentSpecs, createExtension } from '@blocknote/core'
 import { createCodeBlockConfig, parsePreCode, parsePreCodeContent } from '@blocknote/core/blocks'
+import { SourceBlockWithPreviewExtension } from '@blocknote/core/extensions'
 import { createReactBlockSpec, createReactInlineContentSpec, usePortalElement } from '@blocknote/react'
 import {
   BlockMathMLElement,
@@ -119,9 +120,20 @@ const mathInlineSpec = createReactInlineContentSpec(mathInlineContentConfig, {
   toExternalHTML: InlineMathMLElement,
 }, [MathInlineInputRulesExtension, MathRenderExtension])
 
+const parseMermaidCodeElement = (el: HTMLElement) => {
+  const parsed = parseDiagramCodeElement(el)
+  if (parsed) return parsed
+  if (el.tagName !== 'PRE') return undefined
+  const code = el.firstElementChild
+  if (el.childElementCount !== 1 || code?.tagName !== 'CODE') return undefined
+  const language = code.getAttribute('data-language')
+    || code.className.split(' ').find((name) => name.startsWith('language-'))?.replace('language-', '')
+  return language?.trim().toLowerCase() === 'mermaid' ? {} : undefined
+}
+
 const diagramSpec = createReactBlockSpec(createDiagramBlockConfig, {
   meta: { code: true, defining: true, isolating: false, highlight: () => 'mermaid', hasPreview: true, hardBreakShortcut: 'enter' },
-  parse: parseDiagramCodeElement,
+  parse: parseMermaidCodeElement,
   parseContent: parseDiagramCodeContent,
   runsBefore: ['codeBlock'],
   render: StableDiagramPreview,
@@ -359,11 +371,30 @@ export const codeBlockShortcuts = createExtension({
   inputRules: [
     {
       find: /^```(.*?)\s$/,
-      replace: ({ match }: any) => ({
-        type: 'codeBlock',
-        props: { language: match[1].trim() },
-        content: [],
-      }),
+      replace: ({ editor, match }: any) => {
+        const language = match[1].trim()
+        if (language.toLowerCase() === 'mermaid') {
+          const blockId = editor?.getTextCursorPosition?.().block?.id
+          if (blockId && typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(() => {
+              editor.getExtension?.(SourceBlockWithPreviewExtension)
+                ?.store.setState((state: any) => ({ ...state, popupOpen: blockId }))
+              editor.setTextCursorPosition?.(blockId, 'end')
+              editor.focus?.()
+            })
+          }
+          return {
+            type: 'diagram',
+            props: {},
+            content: [],
+          }
+        }
+        return {
+          type: 'codeBlock',
+          props: { language },
+          content: [],
+        }
+      },
     },
   ],
 })

@@ -48,4 +48,16 @@ describe('formatting toolbar stylesheet', () => {
     expect(hidden[0].body).toContain('width: 0')
     expect(hidden[0].body).not.toMatch(/display\s*:\s*none/)
   })
+
+  it('uses BlockNote 0.59 theme variables instead of removed --bn-colors-* names', () => {
+    expect(css).not.toContain('--bn-colors-')
+    const root = rulesFor('#root .bn-root')
+    expect(root).toHaveLength(1)
+    expect(root[0].body).toContain('--bn-background-color-editor: var(--color-background)')
+    expect(root[0].body).toContain('--bn-editor-background: var(--color-background)')
+    expect(root[0].body).toContain('--bn-editor-radius: 0px')
+    const pinned = rulesFor('.bn-mantine .bn-toolbar .formatting-toolbar-pinned')
+    expect(pinned).toHaveLength(1)
+    expect(pinned[0].body).toContain('var(--bn-menu-background)')
+  })
 })
