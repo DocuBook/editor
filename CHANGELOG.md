@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.9.3](https://github.com/DocuBook/editor/compare/v0.9.2...v0.9.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* **deps:** apply [#558](https://github.com/DocuBook/editor/issues/558) and [#559](https://github.com/DocuBook/editor/issues/559) cargo upgrades and adapt APIs ([#565](https://github.com/DocuBook/editor/issues/565)) ([cbb1949](https://github.com/DocuBook/editor/commit/cbb19499ec94679976b7cdbb5ae323dcd87c0dbd))
+* **deps:** sync Tauri npm packages and apply compatible [#561](https://github.com/DocuBook/editor/issues/561) updates ([#564](https://github.com/DocuBook/editor/issues/564)) ([7e15a62](https://github.com/DocuBook/editor/commit/7e15a62d94c1d7b6535fef03ca1622dacb71df8f))
+
+
+### CI
+
+* move lint job from macos-15 to ubuntu-22.04 ([#562](https://github.com/DocuBook/editor/issues/562)) ([66b0d39](https://github.com/DocuBook/editor/commit/66b0d396c24fb73c663ddf9e1d62ecfd47f28105))
+
 ## v0.9.2 — 2026-11-24
 
 
